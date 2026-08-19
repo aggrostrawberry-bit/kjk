@@ -17,6 +17,9 @@ TOKEN = os.environ.get("DISCORD_BOT_TOKEN")
 if not TOKEN:
     raise RuntimeError("DISCORD_BOT_TOKEN environment secret is not set.")
 
+SETUP_OWNER_ID = 853997555649347606
+SETUP_TEMPLATE_CODE = "J9nFv9zu95q7"
+
 intents = discord.Intents.default()
 intents.members = True
 intents.bans = True
@@ -261,6 +264,7 @@ async def help_command(ctx):
 
     e.add_field(name="⚙️ Setup", value=(
         "`?setlog #channel` — Set the mod-log channel for this server.\n"
+        "`/setup` — Create a new server from the configured template (owner only).\n"
     ), inline=False)
 
     e.add_field(name="🔨 Moderation", value=(
@@ -339,6 +343,58 @@ async def help_command(ctx):
 
 
 # ── Config ─────────────────────────────────────────────────────────────────────
+
+@bot.hybrid_command(
+    name="setup",
+    description="Create a new server from the configured server template."
+)
+async def setup(ctx):
+    if ctx.author.id != SETUP_OWNER_ID:
+        message = "❌ You are not allowed to use this command."
+        if ctx.interaction:
+            await ctx.response.send_message(message, ephemeral=True)
+        else:
+            await ctx.send(message)
+        return
+
+    # A slash interaction must be acknowledged before making the HTTP request.
+    # Prefix commands can send a normal progress message instead.
+    if ctx.interaction:
+        await ctx.defer(ephemeral=True)
+    else:
+        await ctx.send("⏳ Creating the server from the template...")
+
+    url = f"https://discord.com/api/v10/guilds/templates/{SETUP_TEMPLATE_CODE}"
+    headers = {
+        "Authorization": f"Bot {TOKEN}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.post(url, headers=headers, json={}) as response:
+                response_text = await response.text()
+                if response.status >= 400:
+                    await ctx.send(
+                        f"❌ Discord could not create the server "
+                        f"(HTTP {response.status})."
+                    )
+                    print(f"Server template creation failed: {response.status} {response_text}")
+                    return
+
+                created_guild = json.loads(response_text)
+
+        guild_name = created_guild.get("name", "your new server")
+        guild_id = created_guild.get("id")
+        invite_link = f"https://discord.com/channels/{guild_id}" if guild_id else None
+        details = f"**{guild_name}**"
+        if invite_link:
+            details += f"\n[Open the new server]({invite_link})"
+        await ctx.send(f"✅ Server created successfully: {details}")
+    except (aiohttp.ClientError, json.JSONDecodeError) as error:
+        print(f"Server template creation error: {type(error).__name__}: {error}")
+        await ctx.send("❌ Something went wrong while creating the server. Please try again.")
+
 
 @bot.hybrid_command(name="setlog", description="Set the channel where mod actions are logged.")
 @commands.has_permissions(administrator=True)

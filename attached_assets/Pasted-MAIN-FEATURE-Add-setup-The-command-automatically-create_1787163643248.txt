@@ -1,0 +1,381 @@
+MAIN FEATURE
+
+Add:
+
+/setup
+
+The command automatically creates and configures my aesthetic community server.
+
+Only users with Administrator permission can use /setup.
+
+VERY IMPORTANT — EXACT SERVER TEMPLATE
+
+This is the exact aesthetic template I want.
+
+DO NOT redesign it.
+DO NOT add channels.
+DO NOT remove channels.
+DO NOT rename channels.
+DO NOT rename categories.
+DO NOT replace emojis.
+DO NOT change the order.
+DO NOT create extra categories.
+
+Use this structure exactly:
+
+╭・WELCOME
+│・👋︱welcome
+│・📜︱rules
+│・✅︱verify
+│・📢︱announcements
+│・📰︱updates
+╰────────────
+
+╭・COMMUNITY
+│・💬︱general
+│・👋︱introductions
+│・💡︱suggestions
+│・🎨︱media
+│・🎵︱music
+│・🎮︱gaming
+│・🤖︱bot-commands
+╰────────────
+
+╭・SOCIAL
+│・📸︱photos
+│・🎥︱clips
+│・🔗︱socials
+│・📣︱self-promo
+╰────────────
+
+╭・EVENTS
+│・🎉︱events
+│・🎁︱giveaways
+│・🏆︱leaderboard
+╰────────────
+
+╭・SUPPORT
+│・🎫︱create-ticket
+│・❓︱help
+╰────────────
+
+╭・VOICE
+│・🔊︱Lounge
+│・🎮︱Gaming
+│・🎵︱Music
+│・💤︱AFK
+╰────────────
+
+╭・STAFF
+│・🔒︱staff-chat
+│・📋︱logs
+│・🚨︱reports
+│・🔧︱bot-setup
+╰────────────
+
+╭・TICKETS
+
+The decorative category formatting above is intentional.
+
+Create the category names exactly as:
+
+╭・WELCOME
+╭・COMMUNITY
+╭・SOCIAL
+╭・EVENTS
+╭・SUPPORT
+╭・VOICE
+╭・STAFF
+╭・TICKETS
+
+The visual │・ formatting is part of every channel name and must remain.
+
+EXACT ROLE TEMPLATE
+
+Use exactly:
+
+━━━ STAFF ━━━
+👑 Owner
+💎 Co-Owner
+🛡️ Administrator
+🔨 Moderator
+🧰 Support
+🤖 Bots
+
+━━━ COMMUNITY ━━━
+💎 Booster
+⭐ VIP
+✅ Verified
+🌱 Unverified
+
+Create these exact roles:
+
+👑 Owner
+💎 Co-Owner
+🛡️ Administrator
+🔨 Moderator
+🧰 Support
+🤖 Bots
+💎 Booster
+⭐ VIP
+✅ Verified
+🌱 Unverified
+
+Do not add random extra roles.
+
+ROLE COLORS
+
+Use:
+
+Owner → #F1C40F
+Co-Owner → #9B59B6
+Administrator → #E74C3C
+Moderator → #3498DB
+Support → #2ECC71
+Bots → #95A5A6
+Booster → #FF73FA
+VIP → #FFD700
+Verified → #57F287
+Unverified → #747F8D
+ROLE HIERARCHY
+
+Use:
+
+Owner
+Co-Owner
+Administrator
+Moderator
+Support
+Bots
+Booster
+VIP
+Verified
+Unverified
+@everyone
+
+The bot's own role must be above every role it needs to manage.
+
+ROLE PERMISSIONS
+Owner
+
+Administrator.
+
+Co-Owner
+
+Allow:
+
+Manage Guild
+Manage Channels
+Manage Roles
+Manage Messages
+Manage Webhooks
+Kick Members
+Ban Members
+Moderate Members
+View Audit Log
+Manage Nicknames
+Mention Everyone
+Move Members
+Mute Members
+Deafen Members
+Connect
+Speak
+Administrator
+
+Allow:
+
+Manage Channels
+Manage Roles
+Manage Messages
+Manage Webhooks
+Kick Members
+Ban Members
+Moderate Members
+View Audit Log
+Manage Nicknames
+Mention Everyone
+Move Members
+Mute Members
+Deafen Members
+Connect
+Speak
+
+Do not give Administrator permission unless required.
+
+Moderator
+
+Allow:
+
+View Channels
+Send Messages
+Read Message History
+Manage Messages
+Moderate Members
+Kick Members
+View Audit Log
+Manage Nicknames
+Move Members
+Mute Members
+Deafen Members
+Connect
+Speak
+
+Do not give:
+
+Administrator
+Manage Guild
+Manage Roles
+Ban Members
+Support
+
+Allow:
+
+View Channels
+Send Messages
+Read Message History
+Embed Links
+Attach Files
+Add Reactions
+Use External Emojis
+Connect
+Speak
+Manage Messages
+Bots
+
+Only normal bot-related permissions.
+
+Booster
+
+Normal community permissions.
+
+VIP
+
+Normal community permissions.
+
+Verified
+
+Normal community permissions including:
+
+View Channels
+Send Messages
+Read Message History
+Embed Links
+Attach Files
+Add Reactions
+Connect
+Speak
+Stream
+Unverified
+
+Keep permissions minimal.
+
+Access should mainly be controlled through channel permission overwrites.
+
+CHANNEL PERMISSION SYSTEM
+
+Use Discord permission overwrites at category/channel level.
+
+WELCOME
+
+Everyone can view:
+
+👋︱welcome
+📜︱rules
+✅︱verify
+📢︱announcements
+📰︱updates
+
+For welcome/rules/announcements/updates:
+
+View Channel = TRUE
+Read Message History = TRUE
+Send Messages = FALSE
+
+Unverified users must be able to interact with the verify button.
+
+COMMUNITY
+
+These channels:
+
+💬︱general
+👋︱introductions
+💡︱suggestions
+🎨︱media
+🎵︱music
+🎮︱gaming
+🤖︱bot-commands
+
+Access:
+
+@everyone → View Channel FALSE
+
+🌱 Unverified → View Channel FALSE
+
+✅ Verified → View Channel TRUE
+
+Verified members can send messages, react, upload files and embed links.
+
+Staff can moderate.
+
+SOCIAL
+
+These channels:
+
+📸︱photos
+🎥︱clips
+🔗︱socials
+📣︱self-promo
+
+Only Verified and Staff can access.
+
+EVENTS
+
+These channels:
+
+🎉︱events
+🎁︱giveaways
+🏆︱leaderboard
+
+Only Verified and Staff can access.
+
+SUPPORT
+
+🎫︱create-ticket
+
+Visible to users allowed to create tickets.
+
+❓︱help
+
+Visible to Verified and Staff.
+
+VOICE
+
+These exact voice channels:
+
+🔊︱Lounge
+🎮︱Gaming
+🎵︱Music
+💤︱AFK
+
+Verified users can connect/speak.
+
+Unverified users cannot use them.
+
+STAFF
+
+The entire ╭・STAFF category must be private.
+
+Only these roles can access it:
+
+Owner
+Co-Owner
+Administrator
+Moderator
+Support
+
+Channels:
+
+🔒︱staff-chat
+📋︱logs
+🚨︱reports
+🔧︱bot-setup
