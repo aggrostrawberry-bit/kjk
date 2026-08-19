@@ -302,6 +302,7 @@ async def help_command(ctx):
 
     e.add_field(name="🔞 NSFW", value=(
         "`?nsfw [category]` — Random NSFW image (NSFW channels only).\n"
+        "Categories include `futa`, `yaoi`, and `bsdm`.\n"
         "`?fuck @member` `?ride @member` `?blowjob @member`\n"
         "`?spank @member` `?lick @member` `?tease @member`\n"
         "`?anal @member` `?cum @member` `?yuri @member`\n"
@@ -1206,10 +1207,16 @@ async def pet(ctx, user: discord.User):
 
 # ── NSFW ───────────────────────────────────────────────────────────────────────
 
-NSFW_CATEGORIES = ["waifu", "neko", "trap", "blowjob", "cumslut", "hentai", "oral", "paizuri"]
+NSFW_CATEGORIES = [
+    "waifu", "neko", "trap", "blowjob", "cumslut", "hentai", "oral",
+    "paizuri", "futa", "yaoi", "bsdm",
+]
+NSFW_API_CATEGORY_MAP = {"bsdm": "bdsm"}
 
 @bot.hybrid_command(name="nsfw", description="Get a random NSFW image (NSFW channels only).")
-@app_commands.describe(category="Category: waifu, neko, trap, blowjob, hentai, oral, paizuri (default: random)")
+@app_commands.describe(
+    category="Category: waifu, neko, trap, blowjob, hentai, oral, paizuri, futa, yaoi, bsdm (default: random)"
+)
 async def nsfw(ctx, category: str = None):
     if not getattr(ctx.channel, "is_nsfw", lambda: False)():
         await ctx.send("❌ This command can only be used in an NSFW channel.", ephemeral=True)
@@ -1221,11 +1228,12 @@ async def nsfw(ctx, category: str = None):
         return
 
     picked = (category.lower() if category else random.choice(NSFW_CATEGORIES))
+    api_category = NSFW_API_CATEGORY_MAP.get(picked, picked)
 
     try:
         async with aiohttp.ClientSession() as session:
             async with session.get(
-                f"https://api.waifu.pics/nsfw/{picked}",
+                f"https://api.waifu.pics/nsfw/{api_category}",
                 timeout=aiohttp.ClientTimeout(total=5)
             ) as r:
                 data = await r.json()
