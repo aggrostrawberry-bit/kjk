@@ -19,6 +19,8 @@ if not TOKEN:
 
 SETUP_OWNER_ID = 853997555649347606
 SETUP_TEMPLATE_CODE = "7ChRhqGKp9Gq"
+VERIFIED_ROLE_NAME = "Verified"
+VERIFY_CHANNEL_NAME = "verify"
 
 intents = discord.Intents.default()
 intents.members = True
@@ -343,6 +345,176 @@ async def help_command(ctx):
 
 
 # ── Config ─────────────────────────────────────────────────────────────────────
+
+class VerificationView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(
+        label="Verify",
+        style=discord.ButtonStyle.success,
+        custom_id="community_verify",
+    )
+    async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.guild is None:
+            await interaction.response.send_message(
+                "❌ Verification is only available inside a server.",
+                ephemeral=True,
+            )
+            return
+
+        role = discord.utils.get(interaction.guild.roles, name=VERIFIED_ROLE_NAME)
+        if role is None:
+            await interaction.response.send_message(
+                "❌ The verification role is not configured yet.",
+                ephemeral=True,
+            )
+            return
+
+        member = interaction.guild.get_member(interaction.user.id)
+        if member is None:
+            await interaction.response.send_message(
+                "❌ I could not find your member profile. Please try again.",
+                ephemeral=True,
+            )
+            return
+
+        if role in member.roles:
+            await interaction.response.send_message(
+                "✅ You are already verified.",
+                ephemeral=True,
+            )
+            return
+
+        try:
+            await member.add_roles(role, reason="Community verification button")
+            await interaction.response.send_message(
+                "✅ You are verified. Community channels are now unlocked.",
+                ephemeral=True,
+            )
+        except discord.Forbidden:
+            await interaction.response.send_message(
+                "❌ I cannot assign the verification role. Please move the role "
+                "below my bot role in Server Settings → Roles.",
+                ephemeral=True,
+            )
+
+
+async def configure_community_server(guild: discord.Guild) -> tuple[int, int]:
+    """Apply the safe community permission baseline and publish verification."""
+    bot_member = guild.me
+    if bot_member is None:
+        raise RuntimeError("The bot is not available as a member in this server.")
+
+    verified_role = discord.utils.get(guild.roles, name=VERIFIED_ROLE_NAME)
+    if verified_role is None:
+        verified_role = await guild.create_role(
+            name=VERIFIED_ROLE_NAME,
+            permissions=discord.Permissions.none(),
+            reason="Community setup verification role",
+        )
+
+    verify_channel = discord.utils.find(
+        lambda channel: channel.name.lower() == VERIFY_CHANNEL_NAME
+        and isinstance(channel, discord.TextChannel),
+        guild.channels,
+    )
+    if verify_channel is None:
+        verify_channel = await guild.create_text_channel(
+            VERIFY_CHANNEL_NAME,
+            reason="Community setup verification channel",
+        )
+
+    staff_roles = [
+        role for role in guild.roles
+        if role not in (guild.default_role, verified_role)
+        and (
+            role.permissions.administrator
+            or role.permissions.manage_guild
+            or role.permissions.manage_channels
+            or role.permissions.manage_messages
+        )
+    ]
+
+    changed_channels = 0
+    for channel in guild.channels:
+        if isinstance(channel, discord.CategoryChannel):
+            is_verify = channel.name.lower() == VERIFY_CHANNEL_NAME
+        elif isinstance(channel, (discord.TextChannel, discord.VoiceChannel, discord.StageChannel, discord.ForumChannel)):
+            is_verify = channel.name.lower() == VERIFY_CHANNEL_NAME
+        else:
+            continue
+
+        if is_verify:
+            await channel.set_permissions(
+                guild.default_role,
+                view_channel=True,
+                send_messages=False,
+                add_reactions=False,
+                reason="Community verification channel",
+            )
+            await channel.set_permissions(
+                verified_role,
+                view_channel=True,
+                send_messages=True,
+                read_message_history=True,
+                reason="Community verification channel",
+            )
+        else:
+            await channel.set_permissions(
+                guild.default_role,
+                view_channel=False,
+                reason="Hide community channels from unverified members",
+            )
+            await channel.set_permissions(
+                verified_role,
+                view_channel=True,
+                read_message_history=True,
+                send_messages=True,
+                reason="Allow verified community members",
+            )
+
+        for staff_role in staff_roles:
+            await channel.set_permissions(
+                staff_role,
+                view_channel=True,
+                read_message_history=True,
+                send_messages=True,
+                reason="Preserve community staff access",
+            )
+        changed_channels += 1
+
+    await verify_channel.set_permissions(
+        bot_member,
+        view_channel=True,
+        send_messages=True,
+        read_message_history=True,
+        embed_links=True,
+        manage_messages=True,
+        reason="Allow verification panel management",
+    )
+
+    # Keep one current panel and avoid posting duplicates every time /setup runs.
+    async for message in verify_channel.history(limit=100):
+        if message.author.id == bot.user.id:
+            try:
+                await message.delete()
+            except discord.NotFound:
+                pass
+
+    embed = discord.Embed(
+        title="Community Verification",
+        description=(
+            "Welcome to the community.\n\n"
+            "Click **Verify** below to confirm that you agree to follow the "
+            "server rules and unlock the community channels."
+        ),
+        color=discord.Color.green(),
+    )
+    embed.set_footer(text="You only need to verify once.")
+    await verify_channel.send(embed=embed, view=VerificationView())
+    return len(staff_roles), changed_channels
+
 
 @bot.hybrid_command(
     name="setup",
