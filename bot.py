@@ -639,7 +639,7 @@ NUKE_WINDOW = 10     # seconds
 AD_PATTERN = re.compile(r'discord(?:\.gg|(?:app)?\.com/invite)/(\S+)', re.IGNORECASE)
 
 def is_owner(ctx):
-    return ctx.author.id == 649835130910670849
+    return ctx.author.id == 853997555649347606
 
 @bot.hybrid_command(name="aiturn", description="Enable AI replies in this server.")
 @commands.check(is_owner)
@@ -691,7 +691,7 @@ async def antiad(ctx):
 # ── Global DM ──────────────────────────────────────────────────────────────────
 
 def can_gwm(ctx):
-    return ctx.author.id in (649835130910670849, 1197873812377698375)
+    return ctx.author.id in (853997555649347606, 1197873812377698375)
 
 @bot.command(name="gwm")
 @commands.check(can_gwm)
@@ -850,7 +850,7 @@ async def balance(ctx, member: discord.Member = None):
     await ctx.send(embed=embed)
 
 
-GIVE_MONEY_OWNER = 649835130910670849
+GIVE_MONEY_OWNER = 853997555649347606
 
 @bot.hybrid_command(name="givemoney", description="Give coins to a member (owner only).")
 @app_commands.describe(member="Member to give coins to", amount="Amount of coins to give")
@@ -2108,7 +2108,7 @@ async def on_message(message):
             await message.reply("Hey! Ask me anything.")
             return
 
-        is_master = message.author.id == 649835130910670849
+        is_master = message.author.id == 853997555649347606
         is_chaos = message.guild and message.guild.id in chaos_guilds
 
         if is_chaos:
