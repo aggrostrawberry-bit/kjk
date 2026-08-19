@@ -302,10 +302,10 @@ async def help_command(ctx):
 
     e.add_field(name="🔞 NSFW", value=(
         "`?nsfw [category]` — Random NSFW image (NSFW channels only).\n"
-        "Categories include `futa`, `yaoi`, and `bsdm`.\n"
         "`?fuck @member` `?ride @member` `?blowjob @member`\n"
         "`?spank @member` `?lick @member` `?tease @member`\n"
         "`?anal @member` `?cum @member` `?yuri @member`\n"
+        "`?futa @member` `?yaoi @member` `?bdsm @member`\n"
         "All commands require an NSFW channel. 🔞\n"
     ), inline=False)
 
@@ -1209,13 +1209,12 @@ async def pet(ctx, user: discord.User):
 
 NSFW_CATEGORIES = [
     "waifu", "neko", "trap", "blowjob", "cumslut", "hentai", "oral",
-    "paizuri", "futa", "yaoi", "bsdm",
+    "paizuri",
 ]
-NSFW_API_CATEGORY_MAP = {"bsdm": "bdsm"}
 
 @bot.hybrid_command(name="nsfw", description="Get a random NSFW image (NSFW channels only).")
 @app_commands.describe(
-    category="Category: waifu, neko, trap, blowjob, hentai, oral, paizuri, futa, yaoi, bsdm (default: random)"
+    category="Category: waifu, neko, trap, blowjob, hentai, oral, paizuri (default: random)"
 )
 async def nsfw(ctx, category: str = None):
     if not getattr(ctx.channel, "is_nsfw", lambda: False)():
@@ -1228,12 +1227,10 @@ async def nsfw(ctx, category: str = None):
         return
 
     picked = (category.lower() if category else random.choice(NSFW_CATEGORIES))
-    api_category = NSFW_API_CATEGORY_MAP.get(picked, picked)
-
     try:
         async with aiohttp.ClientSession() as session:
             async with session.get(
-                f"https://api.waifu.pics/nsfw/{api_category}",
+                f"https://api.waifu.pics/nsfw/{picked}",
                 timeout=aiohttp.ClientTimeout(total=5)
             ) as r:
                 data = await r.json()
@@ -1266,6 +1263,9 @@ NSFW_ACTION_MAP = {
     "anal":    "anal",
     "cum":     "cum",
     "yuri":    "yuri",
+    "futa":    "futa",
+    "yaoi":    "yaoi",
+    "bdsm":    "bdsm",
 }
 
 async def fetch_nsfw_action_gif(action: str) -> str:
@@ -1407,6 +1407,21 @@ _make_nsfw_cmd(
     "yuri", "yuri", "Yuri with someone",
     lambda a, b, c: f"🌸 **{a}** and **{b}** had a yuri moment! That's **{c}** time{'s' if c != 1 else ''} total!",
     "🌸 Solo yuri? We don't judge."
+)
+_make_nsfw_cmd(
+    "futa", "futa", "Futa with someone",
+    lambda a, b, c: f"🔞 **{a}** and **{b}** had a futa moment! That's **{c}** time{'s' if c != 1 else ''} total!",
+    "🔞 Futa solo? We don't judge."
+)
+_make_nsfw_cmd(
+    "yaoi", "yaoi", "Yaoi with someone",
+    lambda a, b, c: f"🔞 **{a}** and **{b}** had a yaoi moment! That's **{c}** time{'s' if c != 1 else ''} total!",
+    "🔞 Solo yaoi? We don't judge."
+)
+_make_nsfw_cmd(
+    "bdsm", "bdsm", "BDSM with someone",
+    lambda a, b, c: f"🔞 **{a}** and **{b}** had a BDSM moment! That's **{c}** time{'s' if c != 1 else ''} total!",
+    "🔞 BDSM solo? We don't judge."
 )
 
 
