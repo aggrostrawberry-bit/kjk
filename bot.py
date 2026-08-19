@@ -127,6 +127,7 @@ config = load_config()
 active_giveaways = load_giveaways()   # {message_id: {...}}
 giveaway_tasks: dict = {}             # {message_id: asyncio.Task}
 economy = load_economy()
+verification_view_registered = False
 
 
 def load_interactions():
@@ -690,7 +691,21 @@ async def setup(ctx):
         await ctx.send(
             f"✅ Template copied into **{ctx.guild.name}**.\n"
             f"Created **{copied_roles}** role(s) and **{copied_channels}** channel(s).\n"
-            "Existing server content was not deleted."
+            "Existing server content was not deleted.\n"
+            "⏳ Applying community permissions and publishing verification..."
+        )
+        staff_count, secured_channel_count = await configure_community_server(ctx.guild)
+        await ctx.send(
+            f"✅ Community permissions configured for **{secured_channel_count}** "
+            f"channel(s); preserved access for **{staff_count}** staff role(s).\n"
+            f"✅ Verification panel sent to **#{VERIFY_CHANNEL_NAME}**."
+        )
+    except discord.Forbidden as error:
+        print(f"Community setup permission error: {error}")
+        await ctx.send(
+            "❌ I copied part of the template, but Discord blocked a permission "
+            "change. Make sure I have **Administrator** or **Manage Channels** "
+            "and **Manage Roles**, with my bot role above the `Verified` role."
         )
     except (aiohttp.ClientError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         print(f"Server template copy error: {type(error).__name__}: {error}")
@@ -2386,6 +2401,11 @@ async def on_command_error(ctx, error):
 
 @bot.event
 async def on_ready():
+    global verification_view_registered
+    if not verification_view_registered:
+        bot.add_view(VerificationView())
+        verification_view_registered = True
+
     # Clear any leftover guild-specific command copies (removes duplicates)
     for guild in bot.guilds:
         bot.tree.clear_commands(guild=guild)
