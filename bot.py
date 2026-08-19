@@ -388,10 +388,16 @@ async def setup(ctx):
             async with session.get(template_url, headers=headers) as response:
                 response_text = await response.text()
                 if response.status >= 400:
-                    await ctx.send(
-                        f"❌ Discord could not read the template "
-                        f"(HTTP {response.status})."
-                    )
+                    if response.status == 404:
+                        await ctx.send(
+                            "❌ This server template is unavailable or was deleted. "
+                            "Please create a new template link and update the bot."
+                        )
+                    else:
+                        await ctx.send(
+                            f"❌ Discord could not read the template "
+                            f"(HTTP {response.status})."
+                        )
                     print(f"Server template read failed: {response.status} {response_text}")
                     return
 
