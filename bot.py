@@ -1737,22 +1737,25 @@ async def unmute(ctx, member: discord.Member, *, reason: str = "No reason provid
 @app_commands.describe(amount="Number of messages to delete (max 100)")
 async def purge(ctx, amount: int):
     if amount < 1:
-        await ctx.send("❌ Amount must be at least 1.", ephemeral=True)
+        await send_command_report(ctx, "❌ Amount must be at least 1.", ephemeral=True)
         return
     if amount > 100:
-        await ctx.send("❌ Maximum is 100 messages.", ephemeral=True)
+        await send_command_report(ctx, "❌ Maximum is 100 messages.", ephemeral=True)
         return
 
-    await ctx.defer(ephemeral=True)
+    if ctx.interaction:
+        await ctx.defer(ephemeral=True)
 
     deleted = await ctx.channel.purge(limit=amount)
 
-    confirm = await ctx.followup.send(f"🗑️ Deleted **{len(deleted)}** message(s).", ephemeral=True)
-    await asyncio.sleep(5)
-    try:
-        await confirm.delete()
-    except Exception:
-        pass
+    if ctx.interaction:
+        confirm = await ctx.followup.send(
+            f"🗑️ Deleted **{len(deleted)}** message(s).",
+            ephemeral=True,
+        )
+        bot.loop.create_task(delete_message_later(confirm))
+    else:
+        await send_command_report(ctx, f"🗑️ Deleted **{len(deleted)}** message(s).")
 
     embed = discord.Embed(title="🗑️ Messages Purged", color=discord.Color.orange(),
                           timestamp=datetime.utcnow())
@@ -2151,6 +2154,25 @@ async def on_message(message):
 
 # ── Error handler ──────────────────────────────────────────────────────────────
 
+async def delete_message_later(message, delay: float = 5):
+    await asyncio.sleep(delay)
+    try:
+        await message.delete()
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException, AttributeError):
+        pass
+
+
+async def send_command_report(ctx, content: str, **kwargs):
+    """Send a temporary command status/error message and remove it after five seconds."""
+    if not ctx.interaction:
+        # Prefix Context.send does not support interaction-only options.
+        kwargs.pop("ephemeral", None)
+    message = await ctx.send(content, **kwargs)
+    if message is not None and hasattr(message, "delete"):
+        bot.loop.create_task(delete_message_later(message))
+    return message
+
+
 @bot.event
 async def on_command_error(ctx, error):
     # Unwrap hybrid-command / app_command wrappers
@@ -2162,33 +2184,55 @@ async def on_command_error(ctx, error):
 
     elif isinstance(error, commands.MissingPermissions):
         perms = ", ".join(p.replace("_", " ").title() for p in error.missing_permissions)
-        await ctx.send(f"❌ You don't have permission to use this command. Required: **{perms}**.")
+        await send_command_report(
+            ctx,
+            f"❌ You don't have permission to use this command. Required: **{perms}**.",
+        )
 
     elif isinstance(error, commands.BotMissingPermissions):
         perms = ", ".join(p.replace("_", " ").title() for p in error.missing_permissions)
-        await ctx.send(f"❌ I'm missing the **{perms}** permission(s) needed to do that.")
+        await send_command_report(
+            ctx,
+            f"❌ I'm missing the **{perms}** permission(s) needed to do that.",
+        )
 
     elif isinstance(error, commands.MemberNotFound):
-        await ctx.send("❌ Member not found. Make sure you @mention them or use their exact name.")
+        await send_command_report(
+            ctx,
+            "❌ Member not found. Make sure you @mention them or use their exact name.",
+        )
 
     elif isinstance(error, commands.UserNotFound):
-        await ctx.send("❌ User not found. Double-check the username or ID.")
+        await send_command_report(ctx, "❌ User not found. Double-check the username or ID.")
 
     elif isinstance(error, commands.MissingRequiredArgument):
-        await ctx.send(f"❌ Missing argument: **{error.param.name}**. Use `?help {ctx.command}` to see the correct usage.")
+        await send_command_report(
+            ctx,
+            f"❌ Missing argument: **{error.param.name}**. Use `?help {ctx.command}` to see the correct usage.",
+        )
 
     elif isinstance(error, commands.BadArgument):
-        await ctx.send(f"❌ Invalid argument. Use `?help {ctx.command}` for the correct usage.")
+        await send_command_report(
+            ctx,
+            f"❌ Invalid argument. Use `?help {ctx.command}` for the correct usage.",
+        )
 
     elif isinstance(error, commands.NoPrivateMessage):
-        await ctx.send("❌ This command can only be used in a server, not in DMs.")
+        await send_command_report(
+            ctx,
+            "❌ This command can only be used in a server, not in DMs.",
+        )
 
     elif isinstance(error, commands.CommandOnCooldown):
-        await ctx.send(f"❌ This command is on cooldown. Try again in **{error.retry_after:.1f}s**.")
+        await send_command_report(
+            ctx,
+            f"❌ This command is on cooldown. Try again in **{error.retry_after:.1f}s**.",
+        )
 
     elif isinstance(error, discord.Forbidden):
         # Covers: target is admin, higher role than bot, or bot lacks a guild perm
-        await ctx.send(
+        await send_command_report(
+            ctx,
             "❌ I can't do that. Possible reasons:\n"
             "• The target member has a higher role than me.\n"
             "• The target is a server administrator.\n"
@@ -2196,13 +2240,19 @@ async def on_command_error(ctx, error):
         )
 
     elif isinstance(error, discord.HTTPException):
-        await ctx.send(f"❌ Discord returned an error: {error.status} — {error.text}")
+        await send_command_report(
+            ctx,
+            f"❌ Discord returned an error: {error.status} — {error.text}",
+        )
 
     else:
         import traceback
         traceback.print_exception(type(error), error, error.__traceback__)
         try:
-            await ctx.send(f"❌ Unexpected error: `{type(error).__name__}: {error}`")
+            await send_command_report(
+                ctx,
+                f"❌ Unexpected error: `{type(error).__name__}: {error}`",
+            )
         except Exception:
             pass
 
