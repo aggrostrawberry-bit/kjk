@@ -18,7 +18,7 @@ if not TOKEN:
     raise RuntimeError("DISCORD_BOT_TOKEN environment secret is not set.")
 
 SETUP_OWNER_ID = 853997555649347606
-SETUP_TEMPLATE_CODE = "J9nFv9zu95q7"
+SETUP_TEMPLATE_CODE = "7ChRhqGKp9Gq"
 
 intents = discord.Intents.default()
 intents.members = True
