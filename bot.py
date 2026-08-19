@@ -264,7 +264,7 @@ async def help_command(ctx):
 
     e.add_field(name="⚙️ Setup", value=(
         "`?setlog #channel` — Set the mod-log channel for this server.\n"
-        "`/setup` — Create a new server from the configured template (owner only).\n"
+        "`/setup` — Copy the configured template into this server (owner only).\n"
     ), inline=False)
 
     e.add_field(name="🔨 Moderation", value=(
@@ -346,11 +346,19 @@ async def help_command(ctx):
 
 @bot.hybrid_command(
     name="setup",
-    description="Create a new server from the configured server template."
+    description="Copy the configured server template into this server."
 )
 async def setup(ctx):
     if ctx.author.id != SETUP_OWNER_ID:
         message = "❌ You are not allowed to use this command."
+        if ctx.interaction:
+            await ctx.response.send_message(message, ephemeral=True)
+        else:
+            await ctx.send(message)
+        return
+
+    if ctx.guild is None:
+        message = "❌ This command can only be used inside a server."
         if ctx.interaction:
             await ctx.response.send_message(message, ephemeral=True)
         else:
@@ -362,9 +370,11 @@ async def setup(ctx):
     if ctx.interaction:
         await ctx.defer(ephemeral=True)
     else:
-        await ctx.send("⏳ Creating the server from the template...")
+        await ctx.send("⏳ Copying the template into this server...")
 
-    url = f"https://discord.com/api/v10/guilds/templates/{SETUP_TEMPLATE_CODE}"
+    api_base = "https://discord.com/api/v10"
+    template_url = f"{api_base}/guilds/templates/{SETUP_TEMPLATE_CODE}"
+    guild_url = f"{api_base}/guilds/{ctx.guild.id}"
     headers = {
         "Authorization": f"Bot {TOKEN}",
         "Content-Type": "application/json",
@@ -372,28 +382,141 @@ async def setup(ctx):
 
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.post(url, headers=headers, json={}) as response:
+            # Discord's template endpoint creates a brand-new guild when POSTed.
+            # To apply a template to the current guild, fetch its serialized
+            # structure and recreate its roles and channels here.
+            async with session.get(template_url, headers=headers) as response:
                 response_text = await response.text()
                 if response.status >= 400:
                     await ctx.send(
-                        f"❌ Discord could not create the server "
+                        f"❌ Discord could not read the template "
                         f"(HTTP {response.status})."
                     )
-                    print(f"Server template creation failed: {response.status} {response_text}")
+                    print(f"Server template read failed: {response.status} {response_text}")
                     return
 
-                created_guild = json.loads(response_text)
+                template = json.loads(response_text)
 
-        guild_name = created_guild.get("name", "your new server")
-        guild_id = created_guild.get("id")
-        invite_link = f"https://discord.com/channels/{guild_id}" if guild_id else None
-        details = f"**{guild_name}**"
-        if invite_link:
-            details += f"\n[Open the new server]({invite_link})"
-        await ctx.send(f"✅ Server created successfully: {details}")
-    except (aiohttp.ClientError, json.JSONDecodeError) as error:
-        print(f"Server template creation error: {type(error).__name__}: {error}")
-        await ctx.send("❌ Something went wrong while creating the server. Please try again.")
+            source = template.get("serialized_source_guild") or {}
+            source_roles = source.get("roles") or []
+            source_channels = source.get("channels") or []
+            role_id_map = {str(source.get("id")): str(ctx.guild.id)}
+            copied_roles = 0
+            copied_channels = 0
+
+            # Create roles before channels so role permission overwrites can
+            # point to the newly created role IDs.
+            for source_role in reversed(source_roles):
+                source_role_id = str(source_role.get("id", ""))
+                if (
+                    not source_role_id
+                    or source_role.get("managed")
+                    or source_role.get("name") == "@everyone"
+                ):
+                    continue
+
+                role_payload = {
+                    "name": source_role.get("name", "New Role"),
+                    "permissions": str(source_role.get("permissions", "0")),
+                    "color": int(source_role.get("color", 0)),
+                    "hoist": bool(source_role.get("hoist", False)),
+                    "mentionable": bool(source_role.get("mentionable", False)),
+                }
+                async with session.post(
+                    f"{guild_url}/roles", headers=headers, json=role_payload
+                ) as response:
+                    role_text = await response.text()
+                    if response.status >= 400:
+                        print(f"Role copy failed: {response.status} {role_text}")
+                        continue
+                    created_role = json.loads(role_text)
+
+                role_id_map[source_role_id] = str(created_role["id"])
+                copied_roles += 1
+
+            # Categories must exist before their child channels.
+            ordered_channels = sorted(
+                source_channels,
+                key=lambda channel: (
+                    0 if channel.get("type") == 4 else 1,
+                    channel.get("position", 0),
+                ),
+            )
+            channel_id_map = {}
+
+            for source_channel in ordered_channels:
+                source_channel_id = str(source_channel.get("id", ""))
+                channel_type = source_channel.get("type")
+                if not source_channel_id or channel_type is None:
+                    continue
+
+                channel_payload = {
+                    "name": source_channel.get("name", "new-channel"),
+                    "type": channel_type,
+                }
+                for field in (
+                    "topic",
+                    "nsfw",
+                    "rate_limit_per_user",
+                    "bitrate",
+                    "user_limit",
+                    "rtc_region",
+                    "default_auto_archive_duration",
+                    "default_thread_rate_limit_per_user",
+                    "available_tags",
+                    "default_reaction_emoji",
+                    "default_sort_order",
+                    "default_forum_layout",
+                    "video_quality_mode",
+                ):
+                    if field in source_channel and source_channel[field] is not None:
+                        channel_payload[field] = source_channel[field]
+
+                source_parent_id = source_channel.get("parent_id")
+                if source_parent_id and str(source_parent_id) in channel_id_map:
+                    channel_payload["parent_id"] = channel_id_map[str(source_parent_id)]
+
+                overwrites = []
+                for overwrite in source_channel.get("permission_overwrites") or []:
+                    overwrite_id = str(overwrite.get("id", ""))
+                    mapped_id = role_id_map.get(overwrite_id)
+                    if not mapped_id:
+                        # Member-specific overwrites cannot be copied reliably
+                        # to another server because the member IDs differ.
+                        continue
+                    overwrites.append(
+                        {
+                            "id": mapped_id,
+                            "type": overwrite.get("type", 0),
+                            "allow": str(overwrite.get("allow", "0")),
+                            "deny": str(overwrite.get("deny", "0")),
+                        }
+                    )
+                if overwrites:
+                    channel_payload["permission_overwrites"] = overwrites
+
+                async with session.post(
+                    f"{guild_url}/channels",
+                    headers=headers,
+                    json=channel_payload,
+                ) as response:
+                    channel_text = await response.text()
+                    if response.status >= 400:
+                        print(f"Channel copy failed: {response.status} {channel_text}")
+                        continue
+                    created_channel = json.loads(channel_text)
+
+                channel_id_map[source_channel_id] = str(created_channel["id"])
+                copied_channels += 1
+
+        await ctx.send(
+            f"✅ Template copied into **{ctx.guild.name}**.\n"
+            f"Created **{copied_roles}** role(s) and **{copied_channels}** channel(s).\n"
+            "Existing server content was not deleted."
+        )
+    except (aiohttp.ClientError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+        print(f"Server template copy error: {type(error).__name__}: {error}")
+        await ctx.send("❌ Something went wrong while copying the template. Please try again.")
 
 
 @bot.hybrid_command(name="setlog", description="Set the channel where mod actions are logged.")
