@@ -264,7 +264,6 @@ async def help_command(ctx):
 
     e.add_field(name="⚙️ Setup", value=(
         "`?setlog #channel` — Set the mod-log channel for this server.\n"
-        "`/setup` — Copy the configured template into this server (owner only).\n"
     ), inline=False)
 
     e.add_field(name="🔨 Moderation", value=(
@@ -344,11 +343,7 @@ async def help_command(ctx):
 
 # ── Config ─────────────────────────────────────────────────────────────────────
 
-@bot.hybrid_command(
-    name="setup",
-    description="Copy the configured server template into this server."
-)
-async def setup(ctx):
+async def setup_disabled(ctx):
     if ctx.author.id != SETUP_OWNER_ID:
         message = "❌ You are not allowed to use this command."
         if ctx.interaction:
