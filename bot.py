@@ -11,13 +11,15 @@ import random
 import re
 import time
 import aiohttp
+import urllib.parse
 
 TOKEN = os.environ.get("DISCORD_BOT_TOKEN")
 
 if not TOKEN:
     raise RuntimeError("DISCORD_BOT_TOKEN environment secret is not set.")
 
-SETUP_OWNER_ID = 853997555649347606
+PRIMARY_OWNER_ID = 853997555649347606
+SETUP_OWNER_ID = PRIMARY_OWNER_ID
 SETUP_TEMPLATE_CODE = "7ChRhqGKp9Gq"
 
 intents = discord.Intents.default()
@@ -122,6 +124,7 @@ def update_balance(user_id: int, amount: int):
 
 warn_data = load_warnings()
 config = load_config()
+appeal_server_link = config.get("appeal_server_link", "https://discord.gg/aKyWGZsrj")
 active_giveaways = load_giveaways()   # {message_id: {...}}
 giveaway_tasks: dict = {}             # {message_id: asyncio.Task}
 economy = load_economy()
@@ -264,6 +267,7 @@ async def help_command(ctx):
 
     e.add_field(name="⚙️ Setup", value=(
         "`?setlog #channel` — Set the mod-log channel for this server.\n"
+        "`?setappeal <Discord invite>` — Change the ban appeal server link (owner only).\n"
     ), inline=False)
 
     e.add_field(name="🔨 Moderation", value=(
@@ -519,6 +523,44 @@ async def setup_disabled(ctx):
     except (aiohttp.ClientError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
         print(f"Server template copy error: {type(error).__name__}: {error}")
         await ctx.send("❌ Something went wrong while copying the template. Please try again.")
+
+
+@bot.hybrid_command(
+    name="setappeal",
+    description="Change the Discord server link sent in ban appeal messages."
+)
+@app_commands.describe(link="A Discord invite link, such as https://discord.gg/example")
+async def setappeal(ctx, link: str):
+    global appeal_server_link
+
+    if ctx.author.id != PRIMARY_OWNER_ID:
+        await send_command_report(
+            ctx,
+            "❌ You are not allowed to use this command.",
+            ephemeral=True,
+        )
+        return
+
+    normalized_link = link.strip()
+    parsed_link = urllib.parse.urlparse(normalized_link)
+    allowed_hosts = {"discord.gg", "discord.com", "www.discord.com"}
+    if (
+        parsed_link.scheme not in {"http", "https"}
+        or parsed_link.netloc.lower() not in allowed_hosts
+        or not parsed_link.path.strip("/")
+    ):
+        await send_command_report(
+            ctx,
+            "❌ Please provide a valid Discord invite link, such as "
+            "`https://discord.gg/example`.",
+            ephemeral=True,
+        )
+        return
+
+    appeal_server_link = normalized_link
+    config["appeal_server_link"] = appeal_server_link
+    save_config(config)
+    await ctx.send(f"✅ Ban appeal link updated to: {appeal_server_link}")
 
 
 @bot.hybrid_command(name="setlog", description="Set the channel where mod actions are logged.")
@@ -1455,7 +1497,7 @@ async def ban(ctx, member: discord.Member, *, reason: str = "No reason provided.
             f"You have been banned from **{ctx.guild.name}**.\n"
             f"**Reason:** {reason}\n\n"
             "If you believe this was a mistake, you can appeal here:\n"
-            "https://discord.gg/aKyWGZsrj"
+            + appeal_server_link
         )
         dm_status = "DM sent."
     except discord.Forbidden:
@@ -1588,7 +1630,7 @@ async def warn(ctx, member: discord.Member, *, reason: str = "No reason provided
                 f"You have been automatically banned from **{ctx.guild.name}** "
                 f"for reaching {count} warnings.\n\n"
                 "If you believe this was a mistake, you can appeal here:\n"
-                "https://discord.gg/aKyWGZsrj"
+                + appeal_server_link
             )
             ban_dm_status = "DM sent."
         except discord.Forbidden:
