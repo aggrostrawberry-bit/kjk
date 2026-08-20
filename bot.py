@@ -31,7 +31,7 @@ bot = commands.Bot(command_prefix="?", intents=intents)
 bot.remove_command("help")
 
 WARNINGS_FILE = "warnings.json"
-CONFIG_FILE = "config.json"
+CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 HISTORY_FILE = "history.json"
 GIVEAWAYS_FILE = "giveaways.json"
 ECONOMY_FILE       = "economy.json"
@@ -250,9 +250,15 @@ async def send_log(guild, embed):
     channel_id = config.get(guild_id, {}).get("log_channel")
     if not channel_id:
         return
-    channel = guild.get_channel(int(channel_id))
-    if channel:
+    try:
+        channel = guild.get_channel(int(channel_id))
+        if channel is None:
+            channel = await guild.fetch_channel(int(channel_id))
         await channel.send(embed=embed)
+    except (discord.NotFound, discord.Forbidden, discord.HTTPException, ValueError):
+        # Keep the saved setting. A missing/invalid channel should not stop
+        # audit events or require re-running ?setlog after every restart.
+        return
 
 
 # ── Help ───────────────────────────────────────────────────────────────────────
